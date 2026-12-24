@@ -7,12 +7,22 @@ SRC=app/src/main; OUT=build/termux; JAR="${ANDROID_JAR:-${PREFIX:-/usr}/share/aa
 
 if command -v pkg >/dev/null; then
   need=""
-  for t in aapt2:aapt2 zipalign:aapt d8:d8 apksigner:apksigner javac:openjdk-17 zip:zip; do
+  for t in aapt2:aapt2 zipalign:aapt d8:d8 apksigner:apksigner zip:zip; do
     command -v "${t%%:*}" >/dev/null || need="$need ${t##*:}"
   done
   [ -f "$JAR" ] || need="$need aapt"
   if [ -n "$need" ]; then echo "== Installing:$need"; pkg install -y $need; fi
 fi
+# Java: أي نسخة متاحة في Termux
+if ! command -v javac >/dev/null && command -v pkg >/dev/null; then
+  for v in 21 25 17; do
+    if apt-cache show "openjdk-$v" >/dev/null 2>&1 && pkg install -y "openjdk-$v"; then break; fi
+  done
+fi
+if ! command -v javac >/dev/null; then
+  for d in "${PREFIX:-/usr}"/lib/jvm/*/bin "${PREFIX:-/usr}"/opt/openjdk*/bin; do [ -x "$d/javac" ] && PATH="$d:$PATH"; done
+fi
+command -v javac >/dev/null || { echo "javac not found"; false; }
 [ -f "$JAR" ] || { echo "android.jar not found: $JAR"; false; }
 
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex"
