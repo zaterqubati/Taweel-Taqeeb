@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>تعقيب مطاعم الطويل</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="تعقيب الطويل">
+<link rel="apple-touch-icon" href="/icon.png"><link rel="icon" href="/icon.png"><link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/style.css">
+<style>body{min-height:100vh;display:grid;place-items:center;background:var(--ink);padding:20px}
+main{background:var(--card);border-radius:20px;padding:28px;width:min(400px,100%);text-align:center}
+main img{width:112px;height:112px;border-radius:24px;object-fit:cover}
+h1{font-size:24px;margin:10px 0 2px}form{text-align:start;margin-top:20px}</style></head><body>
+<main><img src="/icon.png" alt=""><h1>مطاعم الطويل</h1><p class="dim" id="sub">تعقيب الموظفين</p>
+<form class="form" id="f" hidden>
+<label id="nameL" hidden>الاسم<input id="name" autocomplete="name"></label>
+<label id="hostL" hidden>عنوان الخادم<input id="host" inputmode="decimal" dir="ltr" placeholder="192.168.1.10" autocomplete="off"></label>
+<label>اسم المستخدم<input id="username" autocomplete="username" autocapitalize="none" required></label>
+<label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
+<p class="err" id="err" role="alert"></p>
+<button class="main" id="go">دخول</button></form></main>
+<script src="/common.js"></script><script>{
+let setup = false;
+const go = (role) => location.replace(role === 'hr' ? '/hr' : '/tracker');
+if (!APP && !isSecureContext && location.search !== '?plain') location.replace('/ipad');
+// جهاز سبق تجهيزه: افتح شاشة المعقّب مباشرة ولو بدون شبكة
+else if (mem('taqeeb:me') && location.search !== '?server') go('tracker');
+if (!APP && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+const boot = async () => {
+  if (APP) {
+    $('hostL').hidden = $('f').hidden = false; $('host').value = APP.server(); $('host').required = true;
+    if (!APP.server() || location.search === '?server') return;
+  }
+  try {
+    const me = await api('/api/me');
+    if (me.user) return go(me.user.role);
+    setup = me.setup;
+    if (setup && !me.local) { $('sub').textContent = 'لم يكتمل الإعداد بعد. افتح البرنامج أولًا من كمبيوتر الموارد البشرية نفسه.'; return; }
+    if (setup) { $('sub').textContent = 'الإعداد الأول: أنشئ حساب مسؤول الموارد البشرية'; $('nameL').hidden = false; $('go').textContent = 'إنشاء الحساب'; $('password').autocomplete = 'new-password'; }
+    $('f').hidden = false;
+  } catch (e) {
+    if (APP) return; $('sub').textContent = e.message + '، تجري إعادة المحاولة'; setTimeout(boot, 3000); }
+};
+$('f').onsubmit = async (ev) => {
+  ev.preventDefault(); $('err').textContent = ''; $('go').disabled = true;
+  try {
+    if (APP) await native('connect', $('host').value);
+    const { role } = await api(setup ? '/api/setup' : '/api/login', { name: $('name').value, username: $('username').value, password: $('password').value });
+    if (APP && role === 'hr') { await api('/api/logout', {}); throw new Error('هذا التطبيق للمعقّبين. لوحة الموارد البشرية تُفتح من الكمبيوتر.'); }
+    go(role);
+  }
+  catch (e) { $('err').textContent = e.message; $('go').disabled = false; }
+};
+boot();
+}</script></body></html>

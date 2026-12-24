@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>لفة التعقيب</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="تعقيب الطويل">
+<link rel="apple-touch-icon" href="/icon.png"><link rel="icon" href="/icon.png"><link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/style.css">
+<style>
+.bar #net{font-size:14px;border:0;border-radius:99px;background:#157a45}.bar #net.wait{background:#96630a}
+#prog{height:8px;background:#574f49;border-radius:9px;flex-basis:100%;overflow:hidden}#prog i{display:block;height:100%;background:#fff;width:0;transition:width .2s}
+#start{display:grid;place-items:center;text-align:center;gap:14px;padding:12vh 24px}
+#start button{font-size:24px;padding:22px 56px;border-radius:18px}
+#tools{padding:14px 20px 0;display:grid;gap:12px}
+#areas{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+#areas button{flex:none}#areas button[aria-pressed=true]{background:var(--ink);color:#fff}
+#areas button.done:not([aria-pressed=true]){border-color:var(--present);color:var(--present)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;padding:14px 20px 40px}
+.emp{background:var(--card);border-radius:14px;padding:14px;border:2px solid var(--line);display:grid;gap:10px;align-content:start}
+.emp.set{border-color:var(--c)}
+.emp h3{line-height:1.35}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.acts button{padding:8px 2px;min-height:52px;color:var(--c);border-color:var(--c)}
+.acts button[aria-pressed=true]{background:var(--c);color:#fff}
+</style></head><body>
+<header class="bar"><img src="/icon.png" alt=""><div class="grow"><h1 id="title">تعقيب مطاعم الطويل</h1><div class="dim" id="who"></div></div>
+<button id="net" role="status" title="مزامنة الآن"></button><button class="main" id="finish" hidden>إنهاء اللفة</button><button id="out">خروج</button>
+<div id="prog" hidden><i></i></div></header>
+<section id="start" hidden><h2 id="hello"></h2><p class="dim" id="info"></p><p id="ready"></p><button class="main" id="begin">بدء لفة جديدة</button></section>
+<section id="round" hidden><div id="tools"><input id="find" type="search" placeholder="ابحث بالاسم أو الرقم" aria-label="بحث"><div id="areas"></div></div><div id="list"></div></section>
+<dialog id="dlg"><div class="form"><h2 id="dT"></h2><p id="dP"></p><div class="row"><button class="main" id="dY"></button><button id="dN">رجوع</button></div></div></dialog>
+<script src="/common.js"></script><script>{
+let me, data = { areas: [], employees: [] }, area = 0, S;
+// S.cur: اللفة المفتوحة. S.queue: لفات لم تكتمل مزامنتها. كلها محفوظة على الجهاز حتى تصل للخادم.
+const key = () => 'taqeeb:' + me.id;
+const save = () => { try { localStorage.setItem(key(), JSON.stringify(S)); } catch {} };
+const login = () => { mem('taqeeb:me', null); location.replace('/'); };
+const soon = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 2500))]); // لا ننتظر شبكة ضعيفة
+const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const pending = () => S.queue.reduce((n, r) => n + Object.keys(r.out).length, 0);
+const inArea = (e) => !area || (area < 0 ? !e.area : e.area === area);
+
+const net = (ok) => {
+  const n = pending(), w = !ok || S.queue.some((r) => r.dirty);
+  $('net').className = w ? 'wait' : '';
+  $('net').textContent = w ? (ok ? 'جارٍ الإرسال' : 'بدون اتصال') + (n ? ` (${n} محفوظ)، اضغط للمزامنة` : '') : 'تم الإرسال';
+};
+
+let busy = false, retry;
+const sync = async () => {
+  if (busy) return; busy = true; clearTimeout(retry);
+  try {
+    let r;
+    while ((r = S.queue.find((x) => x.dirty))) {
+      const sent = { ...r.out }, now = Date.now(), fin = r.finished; r.dirty = false;
+      try {
+        await api('/api/sync', { round: { id: r.id, startedAgo: now - r.started, finishedAgo: fin ? now - fin : null },
+          marks: Object.entries(sent).map(([emp, m]) => ({ emp: +emp, status: m.s, note: m.n, ago: now - m.t })) });
+      } catch (e) { r.dirty = true; throw e; }
+      for (const k in sent) if (r.out[k] === sent[k]) delete r.out[k];
+      if (fin) S.queue = S.queue.filter((x) => x !== r);
+      save();
+    }
+    net(true);
+  } catch (e) {
+    if (e.code === 401) { save(); login(); return; }
+    net(false); retry = setTimeout(sync, 5000);
+  } finally { busy = false; }
+};
+const touch = (r) => { r.dirty = true; if (!S.queue.includes(r)) S.queue.push(r); save(); net(true); sync(); };
+const cur = () => S.queue.find((r) => r.id === S.cur);
+
+const refresh = async () => {
+  try { data = await api('/api/list'); try { localStorage.setItem('taqeeb:list', JSON.stringify(data)); } catch {} return true; }
+  catch (e) { if (e.code === 401) login(); return false; }
+};
+
+const card = (e, r) => {
+  const m = r.marks[e.id];
+  return `<article class="emp ${m ? 'set ' + m.s : ''}" data-id="${e.id}"><div><h3>${esc(e.name)}</h3><div class="dim">${esc([e.code, e.job].filter(Boolean).join(' · '))}${e.last ? ` · آخر حالة: ${STATUS[e.last.status]} ${clock(e.last.at)}` : ''}</div></div>
+<div class="acts">${Object.entries(STATUS).map(([k, v]) => `<button class="${k}" data-s="${k}" aria-pressed="${m?.s === k}">${v}</button>`).join('')}</div>
+${m && m.s !== 'present' ? `<input class="note" maxlength="200" placeholder="${m.s === 'mission' ? 'أين المهمة؟ (اختياري)' : 'ملاحظة (اختياري)'}" aria-label="ملاحظة" value="${esc(m.n)}">` : ''}</article>`;
+};
+const drawTop = () => {
+  const r = cur(), E = data.employees, done = (l) => l.filter((e) => r.marks[e.id]).length;
+  $('title').textContent = `اللفة الحالية: ${done(E)} من ${E.length}`;
+  $('prog').firstChild.style.width = (E.length ? done(E) / E.length * 100 : 0) + '%';
+  const tabs = [{ id: 0, name: 'الكل' }, ...data.areas, { id: -1, name: 'بدون منطقة' }];
+  $('areas').innerHTML = tabs.map((a) => {
+    const l = E.filter((e) => !a.id || (a.id < 0 ? !e.area : e.area === a.id)); if (!l.length) return '';
+    return `<button data-a="${a.id}" class="${done(l) === l.length ? 'done' : ''}" aria-pressed="${a.id === area}">${esc(a.name)} ${done(l)}/${l.length}</button>`;
+  }).join('');
+};
+const drawList = () => {
+  const r = cur(), f = norm($('find').value.trim());
+  $('list').innerHTML = data.employees.filter((e) => (f ? norm(e.name + ' ' + e.code).includes(f) : inArea(e))).map((e) => card(e, r)).join('') || '<p class="dim">لا يوجد موظفون هنا</p>';
+};
+const draw = () => {
+  const on = !!cur();
+  $('start').hidden = on; $('round').hidden = $('finish').hidden = $('prog').hidden = !on;
+  if (on) { drawTop(); drawList(); return; }
+  $('title').textContent = 'تعقيب مطاعم الطويل';
+  $('hello').textContent = 'أهلًا ' + me.name;
+  $('info').textContent = data.employees.length ? `${data.employees.length} موظف في ${data.areas.length} مناطق عمل` : 'لا يوجد موظفون بعد. تضيفهم الموارد البشرية من لوحة التحكم.';
+  $('begin').disabled = !data.employees.length;
+};
+
+const ask = (t, p, y, fn) => { $('dT').textContent = t; $('dP').textContent = p; $('dY').textContent = y; $('dY').onclick = () => { $('dlg').close(); fn(); }; $('dlg').showModal(); };
+$('dN').onclick = () => $('dlg').close();
+$('begin').onclick = async () => {
+  $('begin').disabled = true; await soon(refresh());
+  const r = { id: newId(), started: Date.now(), finished: null, marks: {}, out: {} };
+  S.cur = r.id; area = 0; $('find').value = ''; touch(r); draw(); scrollTo(0, 0);
+};
+$('finish').onclick = () => {
+  const r = cur(), left = data.employees.filter((e) => !r.marks[e.id]).length;
+  ask('إنهاء اللفة؟', left ? `بقي ${left} موظف لم تسجّل حالتهم. سيظهرون في لوحة الموارد البشرية بآخر حالة سابقة لهم.` : 'سجّلت حالة كل الموظفين.', 'إنهاء اللفة', async () => {
+    r.finished = Date.now(); S.cur = null; touch(r); draw(); if (await refresh() && !cur()) draw();
+  });
+};
+$('areas').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { area = +b.dataset.a; $('find').value = ''; drawTop(); drawList(); } };
+$('find').oninput = drawList;
+const put = (id, s, n) => { const r = cur(); r.marks[id] = r.out[id] = { s, n, t: Date.now() }; touch(r); };
+$('list').onclick = (ev) => {
+  const b = ev.target.closest('.acts button'); if (!b) return;
+  const el = b.closest('.emp'), id = +el.dataset.id, old = cur().marks[id];
+  if (old?.s === b.dataset.s) return;
+  put(id, b.dataset.s, ''); el.outerHTML = card(data.employees.find((e) => e.id === id), cur()); drawTop();
+};
+$('list').addEventListener('change', (ev) => {
+  if (!ev.target.matches('.note')) return;
+  const id = +ev.target.closest('.emp').dataset.id, r = cur(), m = r.marks[id];
+  r.marks[id] = r.out[id] = { ...m, n: ev.target.value.trim() }; touch(r); // الملاحظة لا تغيّر وقت التسجيل
+});
+$('net').onclick = () => sync();
+$('out').onclick = async () => {
+  const no = () => APP ? ask('لا يوجد اتصال بالخادم', 'الخروج يحتاج اتصالًا. ارجع إلى منطقة فيها واي فاي وانتظر «تم الإرسال». المسجّل محفوظ على هذا الجهاز. إذا تغيّر عنوان الكمبيوتر فغيّره هنا ثم ادخل بنفس حسابك.', 'تغيير عنوان الخادم', () => { location.href = '/?server'; }) : ask('لا يمكن الخروج الآن', 'الخروج يحتاج اتصالًا بالخادم. ارجع إلى منطقة فيها واي فاي وانتظر «تم الإرسال». المسجّل محفوظ على هذا الجهاز.', 'حسنًا', () => {});
+  if (S.queue.some((r) => r.dirty)) return no();
+  try { await api('/api/logout', {}); login(); } catch { no(); }
+};
+addEventListener('online', () => sync());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) sync(); });
+
+const ready = async () => {
+  const t = $('ready');
+  if (APP) { if (data.employees.length) { t.className = 'present'; t.style.cssText = 'color:var(--c);font-weight:700'; t.textContent = 'جاهز للعمل بدون واي فاي'; } return; }
+  if (!isSecureContext || !('serviceWorker' in navigator)) { t.className = 'err'; t.textContent = 'هذا الجهاز غير مجهّز للعمل بدون واي فاي'; return; }
+  try {
+    await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
+    if (!await caches.match('/tracker')) throw 0;
+    t.className = 'present'; t.style.cssText = 'color:var(--c);font-weight:700'; t.textContent = 'جاهز للعمل بدون واي فاي';
+  } catch { t.className = 'err'; t.textContent = 'لم يكتمل تجهيز العمل بدون واي فاي. تأكد من تفعيل الثقة بالشهادة.'; }
+};
+const start = () => {
+  S = mem(key()) || { cur: null, queue: [] };
+  S.queue.forEach((r) => { if (Object.keys(r.out).length || r.finished) r.dirty = true; });
+  $('who').textContent = me.name; data = mem('taqeeb:list') || data;
+  draw(); net(true); sync(); if (APP) ready();
+};
+if (!APP && navigator.serviceWorker?.controller) caches.match('/tracker').then((c) => { if (c) { $('ready').className = 'present'; $('ready').style.cssText = 'color:var(--c);font-weight:700'; $('ready').textContent = 'جاهز للعمل بدون واي فاي'; } });
+(async () => {
+  me = mem('taqeeb:me'); const cached = me?.id;
+  if (me) start();
+  for (;;) {
+    try {
+      const u = (await api('/api/me')).user;
+      if (!u) return login();
+      if (u.role === 'hr') { mem('taqeeb:me', null); return location.replace('/hr'); }
+      mem('taqeeb:me', u); me = u; if (u.id !== cached) start();
+      break;
+    } catch { if (!me) { $('net').className = 'wait'; $('net').textContent = 'بدون اتصال'; } await new Promise((r) => setTimeout(r, 5000)); }
+  }
+  navigator.storage?.persist?.().catch(() => {});
+  if (await refresh() && !cur()) draw();
+  ready();
+  setInterval(async () => { if (!cur() && !document.hidden && await refresh() && !cur()) draw(); }, 60000);
+})();
+}</script></body></html>

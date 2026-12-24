@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الموارد البشرية - مطاعم الطويل</title>
+<link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><link rel="stylesheet" href="/style.css">
+<style>
+nav{display:flex;gap:4px;overflow-x:auto}nav button[aria-current=true]{background:#fff;color:var(--ink)}
+main{max-width:1360px;margin:auto;padding:20px;display:grid;gap:20px}
+.panel{background:var(--card);border-radius:16px;padding:18px;display:grid;gap:14px;align-content:start}
+#tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+#tiles button{background:var(--c);color:#fff;border:0;border-radius:16px;padding:14px 18px;text-align:start;font-size:17px}
+#tiles b{display:block;font-size:44px;line-height:1.1}#tiles button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--c)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th{text-align:start;font-size:14px;color:var(--dim);font-weight:600;white-space:nowrap}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line)}td.n{white-space:nowrap}
+tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:#f7f5f2}tr.off{opacity:.55}
+.link{border:0;background:none;padding:4px 0;text-align:start;min-height:0}
+.old{color:var(--absent);font-weight:600}
+.area{display:grid;gap:4px}.area div:first-child{display:flex;justify-content:space-between}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e6e1db}.stack i{background:var(--c)}
+.w{width:auto}.grow{flex:1 1 200px}#msg{position:fixed;bottom:20px;inset-inline:20px;margin:auto;width:fit-content;background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;z-index:9}
+.url{font-size:22px;font-weight:700;direction:ltr;unicode-bidi:isolate}
+@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){#tiles{grid-template-columns:repeat(2,1fr)}#tiles b{font-size:32px}main{padding:12px}.opt{display:none}}
+</style></head><body>
+<header class="bar"><img src="/icon.png" alt="" id="logo"><div class="grow"><h1>مطاعم الطويل</h1><div class="dim" id="sync">لوحة الموارد البشرية</div></div>
+<nav id="nav"><button data-v="live" aria-current="true">المتابعة</button><button data-v="reports">التقارير</button><button data-v="emps">الموظفون</button><button data-v="setup">الإعدادات</button></nav>
+<button id="out">خروج</button></header>
+<main id="live"><div id="tiles"></div><div class="cols"><section class="panel"><div class="row"><h2 class="grow" id="lt"></h2>
+<input class="w" id="day" type="date" aria-label="اليوم"><select class="w" id="la" aria-label="المنطقة"></select><input id="lf" class="grow" type="search" placeholder="بحث بالاسم أو الرقم" aria-label="بحث"></div>
+<div class="scroll"><table><thead><tr><th>الموظف</th><th class="opt">المنطقة</th><th>الحالة</th><th>آخر تعقيب</th><th class="opt">المعقّب</th></tr></thead><tbody id="lb"></tbody></table></div></section>
+<div style="display:grid;gap:20px"><section class="panel"><h2>مناطق العمل</h2><div id="ar" style="display:grid;gap:14px"></div></section>
+<section class="panel"><h2>لفات اليوم</h2><div id="rd" style="display:grid;gap:12px"></div></section></div></div></main>
+<main id="reports" hidden><section class="panel"><h2>تقرير التعقيب</h2><div class="row"><label>من<input id="rf" type="date"></label><label>إلى<input id="rt" type="date"></label>
+<button class="main" id="rgo" style="align-self:end">عرض</button><button id="rx" style="align-self:end">تنزيل إكسل</button></div><p class="err" id="re"></p>
+<p class="dim">نسبة التواجد = مرات «حاضر» و«مهمة» من إجمالي مرات تعقيب الموظف.</p>
+<div class="scroll"><table><thead><tr><th>الرقم</th><th>الموظف</th><th>المنطقة</th><th>التعقيبات</th><th>حاضر</th><th>غائب</th><th>مهمة</th><th>إجازة</th><th>أيام التواجد</th><th>النسبة</th></tr></thead><tbody id="rb"></tbody></table></div></section></main>
+<main id="emps" hidden><section class="panel"><div class="row"><h2 class="grow" id="et"></h2><input id="ef" class="grow" type="search" placeholder="بحث" aria-label="بحث"><button id="imp">لصق من إكسل</button><button class="main" id="addE">إضافة موظف</button></div>
+<div class="scroll"><table><thead><tr><th>الرقم</th><th>الموظف</th><th>الوظيفة</th><th>المنطقة</th><th></th></tr></thead><tbody id="eb"></tbody></table></div></section></main>
+<main id="setup" hidden><div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))">
+<section class="panel"><h2>ربط أجهزة المعقّبين</h2><p>ثبّت تطبيق «تعقيب الطويل» على الجهاز، واكتب فيه هذا العنوان مع حساب المعقّب:</p><div id="urls"></div></section>
+<section class="panel"><h2>أيقونة التطبيق</h2><div class="row"><img id="ic" src="/icon.png" alt="الأيقونة الحالية" width="96" height="96" style="border-radius:20px"><label class="grow">اختر صورة الأيقونة<input id="icf" type="file" accept="image/*"></label></div><p class="dim">تظهر في لوحة التحكم. أيقونة تطبيق أندرويد ثابتة داخل ملف APK.</p></section>
+<section class="panel"><div class="row"><h2 class="grow">المستخدمون</h2><button class="main" id="addU">إضافة مستخدم</button></div><table><tbody id="ub"></tbody></table></section>
+<section class="panel"><div class="row"><h2 class="grow">مناطق العمل</h2><button class="main" id="addA">إضافة منطقة</button></div><table><tbody id="ab"></tbody></table></section>
+<section class="panel"><h2>المواعيد</h2><form id="sf" class="form"><label>بداية يوم العمل (الساعة، من 0 إلى 12)<input id="sh" type="number" min="0" max="12" required></label>
+<p class="dim">مثلًا 5 تعني أن التعقيب حتى الخامسة فجرًا يُحسب على اليوم السابق.</p><label>نبّهني إذا لم يُعقّب الموظف خلال (دقيقة)<input id="ss" type="number" min="5" max="720" required></label><button class="main">حفظ</button></form></section></div></main>
+<dialog id="dlg"><form id="df"><h2 id="dt"></h2><div id="dd" class="form"></div><p class="err" id="de" role="alert"></p><div class="row"><button class="main" id="ds">حفظ</button><button type="button" id="dc">إغلاق</button></div></form></dialog>
+<div id="msg" role="status" hidden></div>
+<script src="/common.js"></script><script>{
+let L, A, view = 'live', filter = '', followToday = true;
+const say = (t) => { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { $('msg').hidden = true; }, 3500); };
+const guard = (e) => { if (e.code === 401 || e.code === 403) location.replace('/'); else say(e.message); };
+const nameOf = (list, id) => list.find((a) => a.id === id)?.name || 'بدون منطقة';
+const st = (e) => e.last?.status || 'none';
+
+const drawLive = () => {
+  const E = L.employees, isToday = L.day === L.today, n = (l, s) => l.filter((e) => st(e) === s).length;
+  $('tiles').innerHTML = [...Object.entries(STATUS), ['none', 'لم يُعقّب']].map(([k, v]) => `<button class="${k}" data-s="${k}" aria-pressed="${filter === k}"><b>${n(E, k)}</b>${v}</button>`).join('');
+  $('lt').textContent = filter ? (STATUS[filter] || 'لم يُعقّب') : 'كل الموظفين';
+  const sel = $('la').value;
+  $('la').innerHTML = '<option value="">كل المناطق</option>' + L.areas.filter((a) => a.active || E.some((e) => e.area === a.id)).map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join(''); $('la').value = sel;
+  const f = norm($('lf').value.trim());
+  $('lb').innerHTML = E.filter((e) => (!filter || st(e) === filter) && (!sel || e.area === +sel) && (!f || norm(e.name + ' ' + e.code).includes(f))).map((e) => {
+    const min = e.last ? Math.floor((L.now - e.last.at) / 6e4) : 0, old = isToday && e.last && min >= L.staleMin && e.last.status !== 'leave';
+    return `<tr data-id="${e.id}"><td><button class="link">${esc(e.name)}</button><div class="dim">${esc([e.code, e.job].filter(Boolean).join(' · '))}</div></td><td class="opt">${esc(nameOf(L.areas, e.area))}</td><td>${tag(st(e))}${e.last?.note ? `<div class="dim">${esc(e.last.note)}</div>` : ''}</td><td class="n">${e.last ? clock(e.last.at) + (isToday ? `<div class="${old ? 'old' : 'dim'}">${min ? `منذ ${min < 120 ? min + ' دقيقة' : Math.floor(min / 60) + ' ساعة'}` : 'الآن'}</div>` : '') : ''}</td><td class="opt">${esc(e.last?.byName || '')}</td></tr>`;
+  }).join('') || `<tr><td colspan="5" class="dim">${E.length ? 'لا توجد نتائج' : 'أضف الموظفين من صفحة «الموظفون» لتبدأ المتابعة'}</td></tr>`;
+  $('ar').innerHTML = [...L.areas, { id: null, name: 'بدون منطقة' }].map((a) => {
+    const l = E.filter((e) => e.area === a.id); if (!l.length) return '';
+    return `<div class="area"><div><b>${esc(a.name)}</b><span>${n(l, 'present')} حاضر من ${l.length}</span></div><div class="stack">${Object.keys(STATUS).map((k) => `<i class="${k}" style="width:${n(l, k) / l.length * 100}%"></i>`).join('')}</div></div>`;
+  }).join('') || '<p class="dim">لا توجد مناطق بعد</p>';
+  $('rd').innerHTML = L.rounds.map((r) => `<div><b>${esc(r.byName)}</b> <span class="dim">${clock(r.started)} ${r.finished ? 'إلى ' + clock(r.finished) : '(جارية الآن)'}</span><div>${r.present} حاضر، ${r.absent} غائب، ${r.mission} مهمة، ${r.leave} إجازة</div></div>`).join('') || '<p class="dim">لا توجد لفات في هذا اليوم</p>';
+};
+const loadLive = async () => {
+  try {
+    const want = followToday ? '' : $('day').value;
+    const r = await api('/api/live' + (want ? '?day=' + want : ''));
+    if (want !== (followToday ? '' : $('day').value)) return;
+    L = r; $('day').value = L.day; $('day').max = L.today; $('sync').textContent = 'آخر تحديث ' + clock(L.now); drawLive();
+  } catch (e) { if (e.code === 401 || e.code === 403) guard(e); else $('sync').textContent = 'انقطع الاتصال بالخادم، الأرقام قد تكون قديمة'; }
+};
+$('tiles').onclick = (ev) => { const b = ev.target.closest('button'); if (b) { filter = filter === b.dataset.s ? '' : b.dataset.s; drawLive(); } };
+$('la').onchange = $('lf').oninput = () => drawLive();
+$('day').onchange = () => { followToday = !$('day').value || $('day').value === L.today; loadLive(); };
+$('lb').onclick = async (ev) => {
+  const id = ev.target.closest('tr')?.dataset.id; if (!id) return;
+  try {
+    const { marks } = await api(`/api/employee?id=${id}&day=${L.day}`), e = L.employees.find((x) => x.id === +id);
+    form(e.name, `<p class="dim">سجل التعقيب يوم ${L.day}</p>` + (marks.map((m) => `<div class="row"><b>${clock(m.at)}</b>${tag(m.status)}<span class="dim">${esc([m.byName, m.note].filter(Boolean).join(' · '))}</span></div>`).join('') || '<p>لا يوجد تعقيب في هذا اليوم.</p>'));
+  } catch (e) { guard(e); }
+};
+
+// نافذة عامة للنماذج
+let onSave;
+const form = (title, html, save) => { onSave = save; $('dt').textContent = title; $('dd').innerHTML = html; $('de').textContent = ''; $('ds').hidden = !save; $('ds').disabled = false; $('dlg').showModal(); };
+$('dc').onclick = () => $('dlg').close();
+$('df').onsubmit = async (ev) => {
+  ev.preventDefault(); if (!onSave) return $('dlg').close();
+  $('ds').disabled = true;
+  try { const m = await onSave(Object.fromEntries(new FormData($('df')))); $('dlg').close(); say(m || 'تم الحفظ'); await loadAdmin(); }
+  catch (e) { $('de').textContent = e.message; $('ds').disabled = false; }
+};
+const inp = (l, n, v = '', x = '') => `<label>${l}<input name="${n}" value="${esc(v)}" ${x}></label>`;
+const active = (o) => (o.id ? `<label>الحالة<select name="active"><option value="1">يعمل</option><option value="0" ${o.active ? '' : 'selected'}>موقوف</option></select></label>` : '');
+const editBtn = '<td style="text-align:end"><button>تعديل</button></td>';
+
+const loadAdmin = async () => { try { A = await api('/api/admin'); drawAdmin(); } catch (e) { guard(e); } };
+const drawEmps = () => {
+  const f = norm($('ef').value.trim());
+  $('et').textContent = `الموظفون (${A.employees.filter((e) => e.active).length})`;
+  $('eb').innerHTML = A.employees.filter((e) => !f || norm(e.name + ' ' + e.code + ' ' + e.job).includes(f)).map((e) => `<tr data-id="${e.id}" class="${e.active ? '' : 'off'}"><td>${esc(e.code)}</td><td>${esc(e.name)}${e.active ? '' : ' (موقوف)'}</td><td>${esc(e.job)}</td><td>${esc(nameOf(A.areas, e.area))}</td>${editBtn}</tr>`).join('') || '<tr><td colspan="5" class="dim">لا يوجد موظفون. أسرع طريقة: انسخ القائمة من إكسل ثم «لصق من إكسل».</td></tr>';
+};
+const drawAdmin = () => {
+  drawEmps();
+  $('urls').innerHTML = A.urls.length && A.urls.map((u) => `<div class="url">${esc(new URL(u).hostname)}</div>`).join('') + '<p class="dim">لأجهزة Apple افتح في Safari: ' + A.urls.map(esc).join(' أو ') + '</p>' || '<p class="err">هذا الجهاز غير متصل بالشبكة</p>';
+  $('ub').innerHTML = A.users.map((u) => `<tr data-id="${u.id}" class="${u.active ? '' : 'off'}"><td>${esc(u.name)}<div class="dim">${esc(u.username)} · ${u.role === 'hr' ? 'موارد بشرية' : 'معقّب'}${u.active ? '' : ' · موقوف'}</div></td>${editBtn}</tr>`).join('');
+  $('ab').innerHTML = A.areas.map((a) => `<tr data-id="${a.id}" class="${a.active ? '' : 'off'}"><td>${esc(a.name)}${a.active ? '' : ' (موقوفة)'}</td>${editBtn}</tr>`).join('') || '<tr><td class="dim">مثل: المطبخ، الصالة، المشاوي</td></tr>';
+  $('sh').value = A.startHour; $('ss').value = A.staleMin;
+};
+const fields = (o, d) => ({ ...d, id: o.id, active: d.active !== '0' });
+const editE = (e = {}) => form(e.id ? 'تعديل موظف' : 'إضافة موظف', inp('رقم الموظف', 'code', e.code, 'required') + inp('الاسم', 'name', e.name, 'required') + inp('الوظيفة', 'job', e.job)
+  + `<label>منطقة العمل<select name="area"><option value="">بدون منطقة</option>${A.areas.filter((a) => a.active).map((a) => `<option value="${a.id}" ${a.id === e.area ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>` + active(e), (d) => api('/api/employee', fields(e, d)).then(() => ''));
+const editA = (a = {}) => form(a.id ? 'تعديل منطقة' : 'إضافة منطقة', inp('اسم المنطقة', 'name', a.name, 'required') + active(a), (d) => api('/api/area', fields(a, d)).then(() => ''));
+const editU = (u = {}) => form(u.id ? 'تعديل مستخدم' : 'إضافة مستخدم', inp('الاسم', 'name', u.name, 'required') + inp('اسم المستخدم للدخول', 'username', u.username, 'required autocapitalize="none" autocomplete="off"')
+  + inp(u.id ? 'كلمة مرور جديدة (اتركها فارغة إن لم تتغير)' : 'كلمة المرور (6 خانات أو أكثر)', 'password', '', `type="password" autocomplete="new-password" ${u.id ? '' : 'required'}`)
+  + `<label>الصلاحية<select name="role"><option value="tracker">معقّب</option><option value="hr" ${u.role === 'hr' ? 'selected' : ''}>موارد بشرية (لوحة التحكم)</option></select></label>` + active(u), (d) => api('/api/user', fields(u, d)).then(() => ''));
+const rowEdit = (tb, key, fn) => { $(tb).onclick = (ev) => { const id = +ev.target.closest('tr')?.dataset.id; if (id) fn(A[key].find((x) => x.id === id)); }; };
+rowEdit('eb', 'employees', editE); rowEdit('ab', 'areas', editA); rowEdit('ub', 'users', editU);
+$('addE').onclick = () => editE(); $('addA').onclick = () => editA(); $('addU').onclick = () => editU(); $('ef').oninput = drawEmps;
+$('imp').onclick = () => form('لصق من إكسل', '<p>انسخ الأعمدة من إكسل بهذا الترتيب: الرقم، الاسم، الوظيفة، المنطقة. المناطق الجديدة تُضاف تلقائيًا، والرقم الموجود تُحدَّث بياناته.</p><label>القائمة<textarea name="text" rows="9" required></textarea></label>', async (d) => {
+  const r = await api('/api/import', d); return `أُضيف ${r.added} وحُدّث ${r.updated}` + (r.bad.length ? `. سطور ناقصة لم تُضف: ${r.bad.slice(0, 10).join('، ')}` : '');
+});
+$('sf').onsubmit = async (ev) => { ev.preventDefault(); try { await api('/api/settings', { startHour: $('sh').value, staleMin: $('ss').value }); say('تم الحفظ'); } catch (e) { guard(e); } };
+$('icf').onchange = async () => {
+  const f = $('icf').files[0]; if (!f) return;
+  const img = new Image(), u = URL.createObjectURL(f); img.src = u;
+  try {
+    await img.decode();
+    const c = document.createElement('canvas'), x = c.getContext('2d'), k = 512 / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+    c.width = c.height = 512; x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 512); x.drawImage(img, (512 - w) / 2, (512 - h) / 2, w, h);
+    await api('/api/icon', { png: c.toDataURL('image/png') });
+    $('ic').src = $('logo').src = '/icon.png?' + Date.now(); say('تم تغيير الأيقونة');
+  } catch (e) { say(e.code === undefined || e.name === 'EncodingError' ? 'تعذر فتح الصورة، جرّب PNG أو JPG' : e.message); }
+  URL.revokeObjectURL(u); $('icf').value = '';
+};
+
+const loadReport = async () => {
+  $('re').textContent = '';
+  try {
+    const { rows } = await api(`/api/report?from=${$('rf').value}&to=${$('rt').value}`);
+    $('rb').innerHTML = rows.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.areaName)}</td><td>${r.total}</td><td>${r.present}</td><td>${r.absent}</td><td>${r.mission}</td><td>${r.leave}</td><td>${r.days}</td><td>${r.rate === null ? '' : r.rate + '%'}</td></tr>`).join('') || '<tr><td colspan="10" class="dim">لا توجد بيانات</td></tr>';
+  } catch (e) { if (e.code === 401) guard(e); $('re').textContent = e.message; }
+};
+$('rgo').onclick = loadReport;
+$('rx').onclick = () => { location.href = `/api/report.xlsx?from=${$('rf').value}&to=${$('rt').value}`; };
+
+$('nav').onclick = (ev) => {
+  const b = ev.target.closest('button'); if (!b) return; view = b.dataset.v;
+  for (const x of $('nav').children) x.setAttribute('aria-current', x === b);
+  for (const m of document.querySelectorAll('main')) m.hidden = m.id !== view;
+  if (view === 'live') loadLive(); else if (view === 'reports') { if (!$('rf').value) $('rf').value = $('rt').value = L?.today || ''; loadReport(); } else loadAdmin();
+};
+$('out').onclick = logout;
+loadLive(); setInterval(() => { if (view === 'live' && !document.hidden) loadLive(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'live') loadLive(); });
+}</script></body></html>
