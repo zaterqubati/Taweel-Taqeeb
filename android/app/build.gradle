@@ -6,7 +6,7 @@ android {
         applicationId 'com.alamtech.taweel'
         minSdk 24
         targetSdk 34
-        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
+        versionCode((int) (System.currentTimeMillis().intdiv(60000))) // نفس ترقيم build.sh
         versionName "1.${versionCode}"
     }
     // نفس صفحات الخادم، بلا نسخة مكررة

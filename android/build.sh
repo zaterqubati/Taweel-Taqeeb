@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# بناء APK من الهاتف داخل Termux، بلا Gradle وبلا GitHub
+set -euo pipefail
+trap 'echo; echo "BUILD FAILED (line $LINENO). Copy the text above and send it to Claude."' ERR
+cd "$(dirname "$0")"
+SRC=app/src/main; OUT=build/termux; JAR="${ANDROID_JAR:-${PREFIX:-/usr}/share/aapt/android.jar}"
+
+if command -v pkg >/dev/null; then
+  need=""
+  for t in aapt2:aapt2 zipalign:aapt d8:d8 apksigner:apksigner javac:openjdk-17 zip:zip; do
+    command -v "${t%%:*}" >/dev/null || need="$need ${t##*:}"
+  done
+  [ -f "$JAR" ] || need="$need aapt"
+  if [ -n "$need" ]; then echo "== Installing:$need"; pkg install -y $need; fi
+fi
+[ -f "$JAR" ] || { echo "android.jar not found: $JAR"; false; }
+
+rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex"
+CODE=$(( $(date +%s) / 60 ))
+sed 's#<manifest #<manifest package="com.alamtech.taweel" #' "$SRC/AndroidManifest.xml" > "$OUT/AndroidManifest.xml"
+
+echo "== 1/5 resources"
+aapt2 compile --dir "$SRC/res" -o "$OUT/res.zip"
+aapt2 link -I "$JAR" --manifest "$OUT/AndroidManifest.xml" -A ../server/public --min-sdk-version 24 --target-sdk-version 34 \
+  --version-code "$CODE" --version-name "1.$CODE" -o "$OUT/app.zip" "$OUT/res.zip"
+echo "== 2/5 java"
+javac -nowarn -source 8 -target 8 -encoding UTF-8 -classpath "$JAR" -d "$OUT/classes" $(find "$SRC/java" -name '*.java')
+echo "== 3/5 dex"
+d8 --release --min-api 24 --lib "$JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
+echo "== 4/5 package"
+(cd "$OUT/dex" && zip -q ../app.zip classes.dex)
+zipalign -f 4 "$OUT/app.zip" "$OUT/aligned.apk"
+echo "== 5/5 sign"
+apksigner sign --ks app/taweel.p12 --ks-type PKCS12 --ks-pass pass:taweel-taqeeb --ks-key-alias taweel \
+  --min-sdk-version 24 --out "$OUT/Taweel-Taqeeb.apk" "$OUT/aligned.apk"
+apksigner verify --min-sdk-version 24 "$OUT/Taweel-Taqeeb.apk"
+
+DEST="$HOME/storage/downloads"
+if [ -d "$DEST" ]; then cp "$OUT/Taweel-Taqeeb.apk" "$DEST/"; echo; echo "DONE. Open Downloads and install Taweel-Taqeeb.apk"
+else echo; echo "DONE: $PWD/$OUT/Taweel-Taqeeb.apk"; fi
