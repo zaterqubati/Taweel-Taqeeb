@@ -4,7 +4,7 @@
 <title>لوحة الموارد البشرية - مطاعم الطويل</title>
 <link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><link rel="stylesheet" href="/style.css">
 <style>
-nav{display:flex;gap:4px;overflow-x:auto}nav button[aria-current=true]{background:#fff;color:var(--ink)}
+nav{display:flex;gap:4px;overflow-x:auto}nav button[aria-current=true]{background:#fff;color:var(--brand)}
 main{max-width:1360px;margin:auto;padding:20px;display:grid;gap:20px}
 .panel{background:var(--card);border-radius:16px;padding:18px;display:grid;gap:14px;align-content:start}
 #tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
@@ -14,17 +14,17 @@ main{max-width:1360px;margin:auto;padding:20px;display:grid;gap:20px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
 th{text-align:start;font-size:14px;color:var(--dim);font-weight:600;white-space:nowrap}
 th,td{padding:9px 8px;border-bottom:1px solid var(--line)}td.n{white-space:nowrap}
-tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:#f7f5f2}tr.off{opacity:.55}
+tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:#f3f5fb}tr.off{opacity:.55}
 .link{border:0;background:none;padding:4px 0;text-align:start;min-height:0}
 .old{color:var(--absent);font-weight:600}
 .area{display:grid;gap:4px}.area div:first-child{display:flex;justify-content:space-between}
-.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e6e1db}.stack i{background:var(--c)}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e1e4ec}.stack i{background:var(--c)}
 .w{width:auto}.grow{flex:1 1 200px}#msg{position:fixed;bottom:20px;inset-inline:20px;margin:auto;width:fit-content;background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;z-index:9}
 .url{font-size:22px;font-weight:700;direction:ltr;unicode-bidi:isolate}
 @media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){#tiles{grid-template-columns:repeat(2,1fr)}#tiles b{font-size:32px}main{padding:12px}.opt{display:none}}
 </style></head><body>
-<header class="bar"><img src="/icon.png" alt="" id="logo"><div class="grow"><h1>مطاعم الطويل</h1><div class="dim" id="sync">لوحة الموارد البشرية</div></div>
+<header class="bar"><img src="/icon.png" alt="" id="logo"><div class="grow"><h1>مطاعم ومطابخ الطويل</h1><div class="dim" id="sync">لوحة الموارد البشرية</div></div>
 <nav id="nav"><button data-v="live" aria-current="true">المتابعة</button><button data-v="reports">التقارير</button><button data-v="emps">الموظفون</button><button data-v="setup">الإعدادات</button></nav>
 <button id="out">خروج</button></header>
 <main id="live"><div id="tiles"></div><div class="cols"><section class="panel"><div class="row"><h2 class="grow" id="lt"></h2>

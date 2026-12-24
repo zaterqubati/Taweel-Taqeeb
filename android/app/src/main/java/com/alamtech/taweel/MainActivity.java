@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
         }, this::open);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(0x23, 0x1f, 0x1c));
+        web.setBackgroundColor(Color.rgb(0x21, 0x3f, 0x97));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
