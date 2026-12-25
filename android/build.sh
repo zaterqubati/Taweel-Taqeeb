@@ -23,7 +23,6 @@ if ! command -v javac >/dev/null; then
   for d in "${PREFIX:-/usr}"/lib/jvm/*/bin "${PREFIX:-/usr}"/opt/openjdk*/bin; do [ -x "$d/javac" ] && PATH="$d:$PATH"; done
 fi
 command -v javac >/dev/null || { echo "javac not found"; false; }
-[ -f "$JAR" ] || { echo "android.jar not found: $JAR"; false; }
 
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex"
 CODE=$(( $(date +%s) / 60 ))
@@ -31,8 +30,20 @@ sed 's#<manifest #<manifest package="com.alamtech.taweel" #' "$SRC/AndroidManife
 
 echo "== 1/5 resources"
 aapt2 compile --dir "$SRC/res" -o "$OUT/res.zip"
-aapt2 link -I "$JAR" --manifest "$OUT/AndroidManifest.xml" -A ../server/public --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code "$CODE" --version-name "1.$CODE" -o "$OUT/app.zip" "$OUT/res.zip"
+link() {
+  aapt2 link -I "$JAR" --manifest "$OUT/AndroidManifest.xml" -A ../server/public --min-sdk-version 24 --target-sdk-version 34 \
+    --version-code "$CODE" --version-name "1.$CODE" -o "$OUT/app.zip" "$OUT/res.zip"
+}
+# نسخة android.jar في Termux قد تكون أحدث مما يقرؤه aapt2، فنستخدم نسخة Android 13 الرسمية من Google
+if ! { [ -f "$JAR" ] && link; }; then
+  JAR="$HOME/android33/android.jar"
+  if [ ! -f "$JAR" ]; then
+    echo "== Downloading Android 13 platform from Google (once)"
+    curl -L --fail --retry 3 -o "$HOME/platform33.zip" https://dl.google.com/android/repository/platform-33_r02.zip
+    unzip -o -j "$HOME/platform33.zip" '*/android.jar' -d "$HOME/android33"; rm -f "$HOME/platform33.zip"
+  fi
+  link
+fi
 echo "== 2/5 java"
 javac -nowarn -source 8 -target 8 -encoding UTF-8 -classpath "$JAR" -d "$OUT/classes" $(find "$SRC/java" -name '*.java')
 echo "== 3/5 dex"
