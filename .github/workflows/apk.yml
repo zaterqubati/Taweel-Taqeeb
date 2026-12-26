@@ -1,5 +1,5 @@
 name: Build APK
-on: { push: {}, workflow_dispatch: {} }
+on: { push: { branches: [main] }, workflow_dispatch: {} }
 permissions: { contents: read }
 jobs:
   apk:
@@ -10,8 +10,21 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
+      - name: Signing key
+        env: { SIGNING: '${{ secrets.SIGNING }}' }
+        run: |
+          [ -n "$SIGNING" ] || { echo "No SIGNING secret, building unsigned"; exit 0; }
+          S="$(printf %s "$SIGNING" | tr -d '\r\n ')"
+          echo "::add-mask::${S%%:*}"
+          printf %s "${S#*:}" | base64 -d > "$RUNNER_TEMP/key.p12"
+          echo "KEY_PASS=${S%%:*}" >> "$GITHUB_ENV"
+          echo "KEY_FILE=$RUNNER_TEMP/key.p12" >> "$GITHUB_ENV"
       - run: gradle --no-daemon assembleRelease
         working-directory: android
-      - run: cp android/app/build/outputs/apk/release/app-release.apk Taweel-Taqeeb.apk
+      - name: Verify signature
+        run: |
+          [ -n "$KEY_FILE" ] || { echo "::error::The app compiled. Add the SIGNING secret to get an installable APK."; exit 1; }
+          cp android/app/build/outputs/apk/release/app-release.apk Taweel-Taqeeb.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs Taweel-Taqeeb.apk
       - uses: actions/upload-artifact@v4
         with: { name: Taweel-Taqeeb, path: Taweel-Taqeeb.apk }

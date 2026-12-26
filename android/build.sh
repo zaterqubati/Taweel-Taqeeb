@@ -24,6 +24,9 @@ if ! command -v javac >/dev/null; then
 fi
 command -v javac >/dev/null || { echo "javac not found"; false; }
 
+KEY="${SIGNING_FILE:-$HOME/storage/downloads/taweel-signing.txt}"
+[ -f "$KEY" ] || { echo "Signing file not found: $KEY"; false; }
+
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex"
 CODE=$(( $(date +%s) / 60 ))
 sed 's#<manifest #<manifest package="com.alamtech.taweel" #' "$SRC/AndroidManifest.xml" > "$OUT/AndroidManifest.xml"
@@ -52,8 +55,11 @@ echo "== 4/5 package"
 (cd "$OUT/dex" && zip -q ../app.zip classes.dex)
 zipalign -f 4 "$OUT/app.zip" "$OUT/aligned.apk"
 echo "== 5/5 sign"
-apksigner sign --ks app/taweel.p12 --ks-type PKCS12 --ks-pass pass:taweel-taqeeb --ks-key-alias taweel \
+KEY_PASS="$(cut -d: -f1 "$KEY" | tr -d '\r\n ')"; export KEY_PASS
+(umask 077; cut -d: -f2 "$KEY" | tr -d '\r\n ' | base64 -d > "$OUT/key.p12")
+apksigner sign --ks "$OUT/key.p12" --ks-type PKCS12 --ks-pass env:KEY_PASS --ks-key-alias taweel \
   --min-sdk-version 24 --out "$OUT/Taweel-Taqeeb.apk" "$OUT/aligned.apk"
+rm -f "$OUT/key.p12"
 apksigner verify --min-sdk-version 24 "$OUT/Taweel-Taqeeb.apk"
 
 DEST="$HOME/storage/downloads"

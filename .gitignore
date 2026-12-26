@@ -3,3 +3,5 @@ build/
 .gradle/
 local.properties
 *.apk
+*.p12
+*signing*.txt

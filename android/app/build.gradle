@@ -11,9 +11,10 @@ android {
     }
     // نفس صفحات الخادم، بلا نسخة مكررة
     sourceSets { main { assets.srcDirs = ['../../server/public'] } }
-    // مفتاح ثابت حتى تُثبَّت التحديثات فوق القديم دون فقد البيانات. أبقِ المستودع خاصًا.
-    signingConfigs { release { storeFile file('taweel.p12'); storeType 'pkcs12'; storePassword 'taweel-taqeeb'; keyAlias 'taweel'; keyPassword 'taweel-taqeeb' } }
-    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    // مفتاح التوقيع خارج المستودع: يأتي من السر SIGNING في GitHub. بدونه يُبنى التطبيق غير موقّع
+    def keyFile = System.getenv('KEY_FILE')
+    if (keyFile) signingConfigs { release { storeFile file(keyFile); storeType 'pkcs12'; storePassword System.getenv('KEY_PASS'); keyAlias 'taweel'; keyPassword System.getenv('KEY_PASS') } }
+    buildTypes { release { if (keyFile) signingConfig signingConfigs.release; minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     lint { checkReleaseBuilds false }
 }
