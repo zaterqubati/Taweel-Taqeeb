@@ -1,0 +1,51 @@
+name: Build Windows server
+on: { workflow_dispatch: {} , push: { branches: [main], paths: ['server/**', '.github/workflows/server.yml'] } }
+permissions: { contents: read }
+jobs:
+  server:
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add official Node.js (checksum verified)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $u = 'https://nodejs.org/dist/latest-v24.x'
+          $line = (Invoke-RestMethod "$u/SHASUMS256.txt") -split "`n" | Where-Object { $_ -match 'node-v[\d.]+-win-x64\.zip$' }
+          $hash, $file = $line.Trim() -split '\s+'
+          Invoke-WebRequest "$u/$file" -OutFile node.zip
+          if ((Get-FileHash node.zip -Algorithm SHA256).Hash -ne $hash) { throw 'checksum mismatch' }
+          Expand-Archive node.zip x
+          $d = 'pkg/Taweel-Server'
+          New-Item -ItemType Directory "$d/node" -Force | Out-Null
+          Copy-Item server/* $d -Recurse
+          $src = (Get-ChildItem x -Directory)[0].FullName
+          Copy-Item "$src/node.exe", "$src/LICENSE" "$d/node"
+          Write-Host "NODE $file OK"
+      - name: Test through start.bat without system Node
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:DATA_DIR = "$env:RUNNER_TEMP\data"
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Start-Process "$PWD\pkg\Taweel-Server\start.bat" -WindowStyle Hidden
+          Start-Sleep 8
+          $me = Invoke-RestMethod http://localhost:8090/api/me
+          if (-not $me.setup -or -not $me.local) { throw 'first run state is wrong' }
+          function Post($p, $b, $s) { Invoke-RestMethod "http://localhost:8090$p" -Method Post -ContentType 'application/json; charset=utf-8' -Body ($b | ConvertTo-Json) -WebSession $s }
+          $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+          Post '/api/setup' @{ name = 'Test'; username = 'hr'; password = 'secret1' } $s | Out-Null
+          $r = Post '/api/import' @{ text = "1,A,Cook,Kitchen`n2,B,Waiter,Hall" } $s
+          if ($r.added -ne 2) { throw 'import failed' }
+          $l = Invoke-RestMethod http://localhost:8090/api/live -WebSession $s
+          if ($l.employees.Count -ne 2) { throw 'live failed' }
+          Invoke-WebRequest "http://localhost:8090/api/report.xlsx?from=$($l.today)&to=$($l.today)" -WebSession $s -OutFile r.xlsx
+          Invoke-WebRequest http://localhost:8090/ca.crt -OutFile ca.crt
+          & "$env:SystemRoot\System32\curl.exe" -sk https://localhost:8443/api/me
+          if ($LASTEXITCODE) { throw 'https failed' }
+          if (-not (Test-Path "$env:DATA_DIR\backups\*.db")) { throw 'no backup' }
+          $p = Get-Process node; Write-Host "RUNNING FROM $($p.Path)"
+          $p | Stop-Process -Force
+          if (Test-Path pkg/Taweel-Server/data) { throw 'test data leaked into package' }
+          Write-Host 'WINDOWS TEST OK'
+      - uses: actions/upload-artifact@v4
+        with: { name: Taweel-Server-Windows, path: pkg }
